@@ -3,10 +3,11 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Triagem</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="/css/style.css">
   <style>
-    .btn-tv{
+    .btn-tv {
       background-color: #28a745;
       color: white;
       border: none;
@@ -46,9 +47,8 @@
       margin-bottom: 8px;
       border: 1px solid #dce4ff;
     }
-    .fila-item strong { font-size: 15px ; }
-    .fila-item small { color: #888 ; 
-    font-size: 12px;}
+    .fila-item strong { font-size: 15px; }
+    .fila-item small { color: #888; font-size: 12px; }
     .btn-abrir-tv {
       display: inline-block;
       background: #17a2b8;
@@ -60,39 +60,33 @@
       cursor: pointer;
       border: none;
     }
-    .btn-abrir-tv:hover {
-      background: #117a8b;
-    }
-
+    .btn-abrir-tv:hover { background: #117a8b; }
   </style>
 </head>
 
 <body>
   <div class="container">
-    <h2>🏥 Triagem Hospitalar</h2>
-    <input id="nome" placeholder="Nome">
-
-    <!-- Cabeçalho com botão da tv -->
-     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
       <h2 style="margin: 0;">🏥 Triagem Hospitalar</h2>
-      <button class="btn-abrir-tv" onclick="window.open('tv.html' , '_blank')">📺 Abrir Tela da TV</button>
-     </div>
-      <!-- Fila de pacientes do Atendimento criada para mostrar quem pode ser chamado na tv -->
-      <div class="pacientes-fila">
-        <h3>
-          Pacientes Cadastrados  no Atendimento
-          <span>Clique em "Chamar na Tv" para chamar guichê</span>
-        </h3>
-        <div id="fila-pacientes">
-          <p style="color: #888; text-align: center;">Carregando...</p>
-        </div>
-        <button onclick="carregarPaciente()" style="margin-top: 8px; background: #6c757d; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">
-          🔄️Atualizar
-          lista
-        </button>
-      </div>
-    <select id="sintoma">
+      <button class="btn-abrir-tv" type="button" onclick="window.open('tv.html', '_blank')">📺 Abrir Tela da TV</button>
+    </div>
 
+    <div class="pacientes-fila">
+      <h3>
+        Pacientes Cadastrados no Atendimento
+        <span>Clique em "Chamar na TV" para chamar no guichê</span>
+      </h3>
+      <div id="fila-pacientes">
+        <p style="color: #888; text-align: center;">Carregando...</p>
+      </div>
+      <button type="button" onclick="carregarPaciente()" style="margin-top: 8px; background: #6c757d; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;">
+        🔄️ Atualizar lista
+      </button>
+    </div>
+
+    <input id="nome" placeholder="Nome" autocomplete="name">
+
+    <select id="sintoma">
       <option value="">Selecione</option>
       <option value="dor_leve">Dor leve</option>
       <option value="resfriado">Resfriado</option>
@@ -107,173 +101,133 @@
       <option value="avc">Suspeita de AVC</option>
       <option value="convulsao">Convulsão</option>
       <option value="hemorragia">Hemorragia</option>
-
     </select>
 
-    <input id="temp" type="number" placeholder="Temperatura" />
-
-    <input id="alergia" placeholder="Alergias" />
-
+    <input id="temp" type="number" placeholder="Temperatura" step="0.1" min="30" max="45">
+    <input id="alergia" placeholder="Alergias">
     <textarea id="observacao" placeholder="Observações"></textarea>
+    <div id="resultado" role="status" aria-live="polite"></div>
 
-    <div id="resultado"></div>
-
-    <button onclick="salvar()">
-      Salvar Triagem
-    </button>
-
+    <button type="button" onclick="salvar()">Salvar Triagem</button>
   </div>
 
   <script>
-    // Busca os pacientes cadastrados no Atendimento e monta a lista
-    function carregarPaciente() {
+    async function respostaJson(response) {
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.erro || `Erro na solicitação (${response.status}).`);
+      }
+      return data;
+    }
+
+    // Usa caminhos relativos para acessar a API no mesmo host que serve esta página.
+    async function carregarPaciente() {
       const container = document.getElementById("fila-pacientes");
       container.innerHTML = '<p style="color: #888; text-align: center;">Carregando...</p>';
 
-      fetch("http://localhost:3000/pacientes")
-        .then(r => r.json())
-        .then(pacientes => {
-          if (!pacientes || pacientes.length === 0) {
-            container.innerHTML = '<p style="color: #888; text-align: center;">Nenhum paciente na fila.</p>';
-            return;
-          }
+      try {
+        const pacientes = await fetch("/pacientes").then(respostaJson);
+        if (!Array.isArray(pacientes) || pacientes.length === 0) {
+          container.innerHTML = '<p style="color: #888; text-align: center;">Nenhum paciente na fila.</p>';
+          return;
+        }
 
-          container.innerHTML = "";
-          pacientes.forEach(p => {
-            const div = document.createElement("div");
-            div.className = "fila-item";
-            div.innerHTML = `
-              <div>
-                <strong>${p.nome}</strong><br>
-                <small>CPF: ${p.cpf || "---"} | Tipo: ${p.tipo || "Normal"}</small>
-              </div>
-              <button class="btn-tv" onclick="chamarNaTv('${p.nome}')">📺 Chamar na TV</button>
-            `;
-            container.appendChild(div);
-          });
-        })
-        .catch(() => {
-          container.innerHTML = '<p style="color: red; text-align: center;">Erro ao carregar fila.</p>';
+        container.replaceChildren();
+        pacientes.forEach(paciente => {
+          const item = document.createElement("div");
+          item.className = "fila-item";
+
+          const detalhes = document.createElement("div");
+          const nome = document.createElement("strong");
+          nome.textContent = paciente.nome || "Nome não informado";
+          const metadados = document.createElement("small");
+          metadados.textContent = `CPF: ${paciente.cpf || "---"} | Tipo: ${paciente.tipo || "Normal"}`;
+          detalhes.append(nome, document.createElement("br"), metadados);
+
+          const botao = document.createElement("button");
+          botao.type = "button";
+          botao.className = "btn-tv";
+          botao.textContent = "📺 Chamar na TV";
+          botao.addEventListener("click", () => chamarNaTv(paciente.nome || "Nome não informado"));
+
+          item.append(detalhes, botao);
+          container.appendChild(item);
         });
+      } catch (error) {
+        container.innerHTML = '<p style="color: red; text-align: center;">Não foi possível carregar a fila. Verifique se o servidor está ativo e tente novamente.</p>';
+        console.error("Erro ao carregar pacientes:", error);
+      }
     }
 
-    // Envia o paciente para a TV e já preenche o campo Nome na triagem
-    function chamarNaTv(nomePaciente) {
+    async function chamarNaTv(nomePaciente) {
       document.getElementById("nome").value = nomePaciente;
-      const guiche = prompt("Digite o número do Guichê/Sala de Triagem:", "01") || "01";
+      const guiche = prompt("Digite o número do Guichê/Sala de Triagem:", "01");
+      if (guiche === null) return;
 
-      fetch("http://localhost:3000/tv/chamada", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paciente: nomePaciente,
-          localTipo: "TRIAGEM",
-          localNumero: guiche
-        })
-      })
-      .then(r => r.json())
-      .then(() => {
+      try {
+        await fetch("/tv/chamada", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paciente: nomePaciente,
+            localTipo: "TRIAGEM",
+            localNumero: guiche.trim() || "01"
+          })
+        }).then(respostaJson);
         alert(`Paciente ${nomePaciente} chamado na TV!`);
-      });
+      } catch (error) {
+        alert(`Não foi possível chamar o paciente na TV: ${error.message}`);
+        console.error("Erro ao chamar paciente na TV:", error);
+      }
     }
-
-    // Carrega a lista automaticamente ao abrir a página
-    carregarPaciente();
 
     function classificarRisco(sintoma, temperatura) {
+      const vermelhos = ["infarto", "avc", "convulsao", "hemorragia", "falta_ar_grave"];
+      const amarelos = ["febre", "vomito", "diarreia", "falta_ar_moderada"];
 
-      const vermelhos = [
-        "infarto",
-        "avc",
-        "convulsao",
-        "hemorragia",
-        "falta_ar_grave"
-      ];
-
-      const amarelos = [
-        "febre",
-        "vomito",
-        "diarreia",
-        "falta_ar_moderada"
-      ];
-
-      if (temperatura >= 39) {
-        return "vermelho";
-      }
-
-      if (vermelhos.includes(sintoma)) {
-        return "vermelho";
-      }
-
-      if (amarelos.includes(sintoma)) {
-        return "amarelo";
-      }
-
+      if (temperatura >= 39 || vermelhos.includes(sintoma)) return "vermelho";
+      if (temperatura >= 38 || amarelos.includes(sintoma)) return "amarelo";
       return "verde";
     }
 
-    function salvar() {
+    async function salvar() {
+      const nome = document.getElementById("nome").value.trim();
+      const sintoma = document.getElementById("sintoma").value;
+      const temperaturaTexto = document.getElementById("temp").value;
+      const temperatura = temperaturaTexto === "" ? 0 : Number(temperaturaTexto);
+      const alergia = document.getElementById("alergia").value.trim();
+      const observacao = document.getElementById("observacao").value.trim();
+      const resultado = document.getElementById("resultado");
 
-      const nome =
-        document.getElementById("nome").value;
+      if (!nome || !sintoma) {
+        alert("Informe o nome do paciente e selecione um sintoma.");
+        return;
+      }
+      if (temperaturaTexto !== "" && (!Number.isFinite(temperatura) || temperatura < 30 || temperatura > 45)) {
+        alert("Informe uma temperatura válida entre 30 e 45 °C.");
+        return;
+      }
 
-      const sintoma =
-        document.getElementById("sintoma").value;
+      const risco = classificarRisco(sintoma, temperatura);
+      try {
+        const data = await fetch("/triagem", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome, sintoma, temperatura, alergia, observacao, risco })
+        }).then(respostaJson);
 
-      const temperatura =
-        Number(document.getElementById("temp").value);
-
-      const alergia =
-        document.getElementById("alergia").value;
-
-      const observacao =
-        document.getElementById("observacao").value;
-
-      const risco =
-        classificarRisco(sintoma, temperatura);
-
-      fetch("http://localhost:3000/triagem", {
-
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-
-          nome,
-          sintoma,
-          temperatura,
-          alergia,
-          observacao,
-          risco
-
-        })
-
-      })
-
-        .then(r => r.json())
-
-        .then(data => {
-
-          const resultado =
-            document.getElementById("resultado");
-
-          resultado.className = risco;
-
-          resultado.innerHTML =
-            "Classificação: " +
-            risco.toUpperCase();
-
-          alert("Triagem salva");
-
-        });
-
+        resultado.className = data.risco || risco;
+        resultado.textContent = `Classificação: ${(data.risco || risco).toUpperCase()}`;
+        alert("Triagem salva com sucesso.");
+      } catch (error) {
+        resultado.className = "erro";
+        resultado.textContent = `Não foi possível salvar a triagem: ${error.message}`;
+        console.error("Erro ao salvar triagem:", error);
+      }
     }
 
+    carregarPaciente();
   </script>
-
 </body>
 
 </html>
