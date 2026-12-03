@@ -113,14 +113,19 @@
 
   <script>
     async function respostaJson(response) {
-      const data = await response.json();
+      const texto = await response.text();
+      let data;
+      try {
+        data = texto ? JSON.parse(texto) : {};
+      } catch {
+        throw new Error(`O servidor respondeu com conteúdo inesperado (HTTP ${response.status}). Confirme se a versão atual da API foi implantada.`);
+      }
       if (!response.ok) {
-        throw new Error(data.erro || `Erro na solicitação (${response.status}).`);
+        throw new Error(data.erro || `Erro na solicitação (HTTP ${response.status}).`);
       }
       return data;
     }
 
-    // Usa caminhos relativos para acessar a API no mesmo host que serve esta página.
     async function carregarPaciente() {
       const container = document.getElementById("fila-pacientes");
       container.innerHTML = '<p style="color: #888; text-align: center;">Carregando...</p>';
@@ -136,7 +141,6 @@
         pacientes.forEach(paciente => {
           const item = document.createElement("div");
           item.className = "fila-item";
-
           const detalhes = document.createElement("div");
           const nome = document.createElement("strong");
           nome.textContent = paciente.nome || "Nome não informado";
@@ -149,7 +153,6 @@
           botao.className = "btn-tv";
           botao.textContent = "📺 Chamar na TV";
           botao.addEventListener("click", () => chamarNaTv(paciente.nome || "Nome não informado"));
-
           item.append(detalhes, botao);
           container.appendChild(item);
         });
@@ -184,7 +187,6 @@
     function classificarRisco(sintoma, temperatura) {
       const vermelhos = ["infarto", "avc", "convulsao", "hemorragia", "falta_ar_grave"];
       const amarelos = ["febre", "vomito", "diarreia", "falta_ar_moderada"];
-
       if (temperatura >= 39 || vermelhos.includes(sintoma)) return "vermelho";
       if (temperatura >= 38 || amarelos.includes(sintoma)) return "amarelo";
       return "verde";
@@ -215,7 +217,6 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nome, sintoma, temperatura, alergia, observacao, risco })
         }).then(respostaJson);
-
         resultado.className = data.risco || risco;
         resultado.textContent = `Classificação: ${(data.risco || risco).toUpperCase()}`;
         alert("Triagem salva com sucesso.");
