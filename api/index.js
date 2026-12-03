@@ -147,6 +147,34 @@ app.post("/atendimento", (req, res) => {
 
 app.get("/pacientes", (req, res) => res.json(readDB().pacientes || []));
 
+// Chamadas mantidas em memória pelo processo da API.
+// O Render precisa executar esta api/index.js para que as rotas abaixo existam.
+let chamadaAtual = null;
+let historicoChamadas = [];
+
+app.get("/tv/chamada", (req, res) => {
+  res.json({ chamada: chamadaAtual, historico: historicoChamadas });
+});
+
+app.post("/tv/chamada", (req, res) => {
+  const paciente = String(req.body?.paciente || "").trim();
+  if (!paciente) {
+    return res.status(400).json({ erro: "Informe o nome do paciente." });
+  }
+
+  const novaChamada = {
+    id: Date.now(),
+    paciente,
+    localTipo: req.body.localTipo || "GUICHÊ",
+    localNumero: req.body.localNumero || "01"
+  };
+
+  if (chamadaAtual) historicoChamadas.unshift(chamadaAtual);
+  chamadaAtual = novaChamada;
+  historicoChamadas = historicoChamadas.slice(0, 20);
+  res.status(201).json({ chamada: chamadaAtual, historico: historicoChamadas });
+});
+
 app.post("/triagem", (req, res) => {
   const db = readDB();
   let risco = req.body.risco;
